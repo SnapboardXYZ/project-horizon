@@ -1,0 +1,13 @@
+.venv/
+build/
+third_party/
+__pycache__/
+*.pyc
+*.so
+*.o
+*.gguf
+*.tmp
+horizon-*.json
+run-horizon-*.sh
+run-horizon-*.bat
+logs/
