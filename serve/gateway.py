@@ -195,13 +195,18 @@ def _prepare_openai_payload(body: dict[str, Any]) -> dict[str, Any]:
     out = dict(body)
     model_req = str(out.get("model", ""))
     out["model"] = "deepseek-v4.1-flash-1017-eh"
-    # Enable CoT reasoning only when explicitly requested or when using deepseek-reasoner / tools with reasoning
-    want_think = False
-    if "reasoner" in model_req.lower() or out.get("reasoning_effort") or out.get("thinking"):
-        want_think = True
+    eff = str(out.pop("reasoning_effort", "") or "").strip().lower()
+    want_think = ("reasoner" in model_req.lower()) or bool(out.get("thinking"))
     ctk = dict(out.get("chat_template_kwargs") or {})
+    if eff in ("none", "off", "false", "0"):
+        want_think = False
+        ctk.pop("reasoning_effort", None)
+    elif eff in ("minimal", "low", "medium", "high", "xhigh", "max"):
+        want_think = True
+        ctk["reasoning_effort"] = 20 if eff == "minimal" else ("high" if eff == "xhigh" else eff)
     if "enable_thinking" not in ctk:
         ctk["enable_thinking"] = want_think
+    ctk["thinking"] = bool(ctk["enable_thinking"])
     out["chat_template_kwargs"] = ctk
     out.pop("thinking", None)
     return out
