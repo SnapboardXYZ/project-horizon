@@ -223,6 +223,9 @@ def _prepare_openai_payload(body: dict[str, Any]) -> dict[str, Any]:
     out.setdefault("dry_allowed_length", 4)
     out.setdefault("dry_penalty_last_n", 1024)
     out.setdefault("dry_sequence_breakers", ["\n"])
+    out.setdefault("repeat_penalty", 1.03)
+    out.setdefault("repeat_last_n", 128)
+    out.setdefault("frequency_penalty", 0.06)
     return out
 
 
