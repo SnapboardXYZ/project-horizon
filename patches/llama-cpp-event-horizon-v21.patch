@@ -1,16 +1,59 @@
 diff --git a/common/parsers/deepseek.cpp b/common/parsers/deepseek.cpp
-index e5f1034..3038c81 100644
+index e5f1034..04940ca 100644
 --- a/common/parsers/deepseek.cpp
 +++ b/common/parsers/deepseek.cpp
-@@ -205,7 +205,7 @@ common_chat_params common_chat_params_init_deepseek_v3_2(const common_chat_templ
-                         p.tool_arg_open(p.literal(PARAM_START + " name=\"") + p.tool_arg_name(p.literal(param.name)) +
-                                         p.literal("\" string=\"" + std::string(is_string ? "true" : "false") + "\">")) +
+@@ -201,14 +201,17 @@ common_chat_params common_chat_params_init_deepseek_v3_2(const common_chat_templ
+                 foreach_parameter(function, [&](size_t param_index, const common_chat_schema_property & param, const common_chat_schema_document_ptr & doc) {
+                     bool is_string = param.schema->may_be_string();
+ 
++                    auto param_open_head = p.literal(PARAM_START + " name=\"") | p.literal("<parameter name=\"");
++                    auto param_open_tail = p.literal("\" string=\"" + std::string(is_string ? "true" : "false") + "\">") | p.literal("\">");
++                    auto param_close_alt = p.literal(PARAM_END) | p.literal("</parameter>");
++
+                     auto arg = p.tool_arg(
+-                        p.tool_arg_open(p.literal(PARAM_START + " name=\"") + p.tool_arg_name(p.literal(param.name)) +
+-                                        p.literal("\" string=\"" + std::string(is_string ? "true" : "false") + "\">")) +
++                        p.tool_arg_open(param_open_head + p.tool_arg_name(p.literal(param.name)) + param_open_tail) +
                          (is_string ?
 -                             p.tool_arg_string_value(p.until(PARAM_END)) :
-+                             p.tool_arg_string_value(p.until_one_of({ PARAM_END, PARAM_START, INVOKE_END, INVOKE_START, FC_END, "</parameter>", "</invoke>" })) :
++                             p.tool_arg_string_value(p.until_one_of({ PARAM_END, "</parameter>" })) :
                               p.tool_arg_json_value(p.schema(p.json(), "tool-" + std::to_string(tool_index) + "-arg-" + std::to_string(param_index) + "-schema",
                                                              doc, *param.schema))) +
-                         p.tool_arg_close(p.literal(PARAM_END)));
+-                        p.tool_arg_close(p.literal(PARAM_END)));
++                        p.tool_arg_close(param_close_alt));
+ 
+                     auto named_arg = p.rule("tool-" + std::to_string(tool_index) + "-arg-" + std::to_string(param_index), arg);
+                     if (param.required) {
+@@ -235,22 +238,25 @@ common_chat_params common_chat_params_init_deepseek_v3_2(const common_chat_templ
+                 }
+ 
+                 common_peg_parser invoke_body = args_seq;
+-                auto              func_parser = p.tool(p.tool_open(p.literal(INVOKE_START + " name=\"") +
++                auto invoke_open_head = p.literal(INVOKE_START + " name=\"") | p.literal("<invoke name=\"");
++                auto invoke_close_alt = p.literal(INVOKE_END) | p.literal("</invoke>");
++                auto              func_parser = p.tool(p.tool_open(invoke_open_head +
+                                                                    p.tool_name(p.literal(name)) + p.literal("\">\n")) +
+-                                                       invoke_body + p.space() + p.tool_close(p.literal(INVOKE_END)));
++                                                       invoke_body + p.space() + p.tool_close(invoke_close_alt));
+ 
+                 tool_choice |= p.rule("tool-" + std::to_string(tool_index), func_parser);
+             });
+         }
+ 
+         common_peg_parser tool_calls = p.eps();
++        auto fc_close_alt = p.literal(FC_END) | p.literal("</calls>") | p.literal("</tool_calls>") | p.literal("</function_calls>");
+         if (inputs.parallel_tool_calls) {
+             tool_calls = p.trigger_rule("tool-call",
+                 p.literal(FC_START) + p.space() + tool_choice +
+-                p.zero_or_more(p.space() + tool_choice) + p.space() + p.literal(FC_END));
++                p.zero_or_more(p.space() + tool_choice) + p.space() + fc_close_alt);
+         } else {
+             tool_calls = p.trigger_rule("tool-call",
+-                p.literal(FC_START) + p.space() + tool_choice + p.space() + p.literal(FC_END));
++                p.literal(FC_START) + p.space() + tool_choice + p.space() + fc_close_alt);
+         }
+ 
+         auto reasoning = p.eps();
 diff --git a/common/parsers/kimi-k3.cpp b/common/parsers/kimi-k3.cpp
 index d2d1f3b..379d404 100644
 --- a/common/parsers/kimi-k3.cpp
