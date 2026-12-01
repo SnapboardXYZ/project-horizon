@@ -209,6 +209,8 @@ def _prepare_openai_payload(body: dict[str, Any]) -> dict[str, Any]:
     ctk["thinking"] = bool(ctk["enable_thinking"])
     out["chat_template_kwargs"] = ctk
     out.pop("thinking", None)
+    if out.get("tools") and "parallel_tool_calls" not in out:
+        out["parallel_tool_calls"] = False
     if ctk["thinking"]:
         eff_budgets = {"minimal": 384, "low": 640, "medium": 1024, "high": 1280, "xhigh": 1536, "max": 1792}
         b_tok = int(out.pop("reasoning_budget_tokens", None) or out.pop("thinking_budget_tokens", None) or eff_budgets.get(eff, 1024))
@@ -519,6 +521,7 @@ def _anthropic_to_openai(body: dict[str, Any]) -> dict[str, Any]:
             continue
         if isinstance(cnt, list):
             txt_parts = []
+            think_parts = []
             tool_calls = []
             tool_results = []
             for blk in cnt:
@@ -527,6 +530,8 @@ def _anthropic_to_openai(body: dict[str, Any]) -> dict[str, Any]:
                 bt = blk.get("type")
                 if bt == "text":
                     txt_parts.append(blk.get("text", ""))
+                elif bt == "thinking":
+                    think_parts.append(blk.get("thinking", ""))
                 elif bt == "tool_use":
                     tool_calls.append({
                         "id": blk.get("id", f"call_{uuid.uuid4().hex[:12]}"),
@@ -538,8 +543,13 @@ def _anthropic_to_openai(body: dict[str, Any]) -> dict[str, Any]:
                     if isinstance(rc, list):
                         rc = "\n".join(x.get("text", "") for x in rc if isinstance(x, dict))
                     tool_results.append({"role": "tool", "tool_call_id": blk.get("tool_use_id", ""), "content": str(rc)})
-            if role == "assistant" and tool_calls:
-                msgs.append({"role": "assistant", "content": "".join(txt_parts) or None, "tool_calls": tool_calls})
+            if role == "assistant" and (tool_calls or txt_parts or think_parts):
+                amsg: dict[str, Any] = {"role": "assistant", "content": "".join(txt_parts) or None}
+                if think_parts:
+                    amsg["reasoning_content"] = "".join(think_parts)
+                if tool_calls:
+                    amsg["tool_calls"] = tool_calls
+                msgs.append(amsg)
             elif txt_parts:
                 msgs.append({"role": role, "content": "".join(txt_parts)})
             msgs.extend(tool_results)
@@ -563,6 +573,7 @@ def _anthropic_to_openai(body: dict[str, Any]) -> dict[str, Any]:
             }
             for t in body["tools"]
         ]
+        oai["parallel_tool_calls"] = False
     think_cfg = body.get("thinking") or {}
     want_think = isinstance(think_cfg, dict) and think_cfg.get("type") == "enabled"
     oai["chat_template_kwargs"] = {"enable_thinking": want_think}
