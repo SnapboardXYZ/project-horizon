@@ -955,7 +955,7 @@ index 9688a7e..5f5522d 100644
                      strerror(errno));
          }
 diff --git a/src/llama-moe-cache.cpp b/src/llama-moe-cache.cpp
-index 965f6a1..d20ea66 100644
+index 965f6a1..1ba9e85 100644
 --- a/src/llama-moe-cache.cpp
 +++ b/src/llama-moe-cache.cpp
 @@ -1,4 +1,5 @@
@@ -2893,7 +2893,7 @@ index 965f6a1..d20ea66 100644
              return 0;
          }
  
-@@ -797,23 +2456,490 @@ struct llama_moe_cache::impl {
+@@ -797,23 +2456,503 @@ struct llama_moe_cache::impl {
  
          ids.resize(ggml_nelements(sel));
          ggml_backend_tensor_get_async(backend, sel, ids.data(), 0, ggml_nbytes(sel));
@@ -3004,7 +3004,7 @@ index 965f6a1..d20ea66 100644
 +        const int  n_tok          = (n_used > 0) ? (int)(ids.size() / (size_t)n_used) : 0;
 +        const int  cold_skip_rk   = get_cold_tail_skip_rank();
 +        const int  cache_mode     = llama_kimi_get_cache_mode();
-+        const int  eff_cm         = (n_tok <= 24) ? cache_mode : std::min(cache_mode, 1);
++        const int  eff_cm         = (n_tok <= 24) ? cache_mode : ((cache_mode >= 2) ? 2 : cache_mode);
 +        const bool use_dyn_set    = (has_weights && !has_cpu && (set_top_p > 0.0f || cold_skip_rk > 0 || cache_mode > 0) && n_tok > 0 && n_tok <= 2048 && n_zero > 0);
 +
 +        const int r_full = std::max(1, (int)std::lround(dyn_hi));
@@ -3090,6 +3090,16 @@ index 965f6a1..d20ea66 100644
 +                for (int r = 0; r < n_used; ++r) w_sum += std::max(0.0f, w_host[base_off + r]);
 +                w_max = std::max(0.0f, w_host[base_off + ord[0]]);
 +            }
++            bool tok_has_ram = false;
++            if (n_tok > 24 && eff_cm >= 2 && g.block512 && !exp_ram_blks.empty()) {
++                for (int r = 0; r < n_used; ++r) {
++                    const int32_t er = ids[base_off + ord[r]];
++                    if (er >= 0 && er < n_exp_max && (exp_ram_blks[(size_t)er] >= 1 || (!exp_l1_blks.empty() && exp_l1_blks[(size_t)er] >= 1))) {
++                        tok_has_ram = true;
++                        break;
++                    }
++                }
++            }
 +            float cum_p = 0.0f;
 +            for (int rank = 0; rank < n_used; ++rank) {
 +                const int j = ord[rank];
@@ -3110,7 +3120,10 @@ index 965f6a1..d20ea66 100644
 +                int32_t rm = m_il;
 +                if (eff_cm >= 1 && g.block512 && !exp_ram_blks.empty()) {
 +                    if (n_tok > 24) {
-+                        if (rank == 0) {
++                        if (eff_cm >= 2 && tok_has_ram) {
++                            keep = (l1b >= 1 && (rank <= 1 || base_keep)) || (ramb >= 1 && (rank <= 1 || (base_keep && rel >= 0.15f)));
++                            rm = (rank == 0) ? std::min<int32_t>(m_il, std::max(1, ramb) * g.blk_m) : ((l1b >= 3) ? m_il : m_tail);
++                        } else if (rank == 0) {
 +                            keep = true;
 +                            rm = (ramb >= 1) ? std::min<int32_t>(m_il, ramb * g.blk_m) : m_tail;
 +                        } else {
@@ -3377,17 +3390,17 @@ index 965f6a1..d20ea66 100644
 +        } else {
 +            fills.clear();
 +            cpu.clear();
-         }
++        }
 +        for (const auto & dz : dropped_to_zero) {
 +            const int32_t prev_sl = g.lru.slot_map[il][dz.first];
 +            g.lru.slot_map[il][dz.first] = dz.second;
 +            l.temp_zero_experts.push_back({ dz.first, prev_sl });
-+        }
+         }
 +
          if (has_cpu) {
              int32_t * cpu_map = (int32_t *) l.cpu_map->data;
              for (int32_t e : l.cpu_experts) {
-@@ -826,20 +2952,187 @@ struct llama_moe_cache::impl {
+@@ -826,20 +2965,187 @@ struct llama_moe_cache::impl {
              }
          }
  
@@ -3412,7 +3425,10 @@ index 965f6a1..d20ea66 100644
 +                work_slots.push_back({ e, fl.slot, blk * g.blk_m, (blk + 1) * g.blk_m });
 +                if (fl.slot >= 0 && fl.slot < (int32_t)g.slot_loaded_m.size()) {
 +                    g.slot_loaded_m[fl.slot] = g.blk_m;
-+                }
+                 }
+-                ggml_backend_tensor_set_async(backend, bank, (const uint8_t *) w->data + fills[i].expert*expert_size, fills[i].slot*expert_size, n*expert_size);
+-                bytes += n*expert_size;
+-                i += n;
 +            }
 +        } else if (use_tier3) {
 +            for (const auto & fl : fills) {
@@ -3573,10 +3589,7 @@ index 965f6a1..d20ea66 100644
 +                    chunk_slices.push_back({ staged_jobs[end].raw_src, stage_base + stage_off, staged_jobs[end].len, staged_jobs[end].matry, il, staged_jobs[end].expert, staged_jobs[end].base_slab, allow_l2_evict });
 +                    stage_off += resv;
 +                    end++;
-                 }
--                ggml_backend_tensor_set_async(backend, bank, (const uint8_t *) w->data + fills[i].expert*expert_size, fills[i].slot*expert_size, n*expert_size);
--                bytes += n*expert_size;
--                i += n;
++                }
 +                g_moe_io_pool.stage_chunk(chunk_slices);
 +                const auto th0 = std::chrono::steady_clock::now();
 +                for (size_t k = cur; k < end; ++k) {
@@ -3588,7 +3601,7 @@ index 965f6a1..d20ea66 100644
              }
          }
  
-@@ -849,9 +3142,105 @@ struct llama_moe_cache::impl {
+@@ -849,9 +3155,105 @@ struct llama_moe_cache::impl {
          st.cpu    += cpu.size();
          st.bytes  += bytes;
  
@@ -3695,7 +3708,7 @@ index 965f6a1..d20ea66 100644
          return true;
      }
  
-@@ -890,10 +3279,22 @@ ggml_tensor * llama_moe_cache::get_experts(const ggml_tensor * w) const {
+@@ -890,10 +3292,22 @@ ggml_tensor * llama_moe_cache::get_experts(const ggml_tensor * w) const {
      return pimpl->get_experts(w);
  }
  
