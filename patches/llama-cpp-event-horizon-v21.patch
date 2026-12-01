@@ -90,6 +90,32 @@ index d2d1f3b..379d404 100644
  
              tool_choices |= p.rule("kimi-k3-tool-" + std::to_string(tool_index), call);
          });
+diff --git a/common/reasoning-budget.cpp b/common/reasoning-budget.cpp
+index 81b7c3e..cb6d057 100644
+--- a/common/reasoning-budget.cpp
++++ b/common/reasoning-budget.cpp
+@@ -167,6 +167,21 @@ static void common_reasoning_budget_accept(struct llama_sampler * smpl, llama_to
+ static void common_reasoning_budget_apply(struct llama_sampler * smpl, llama_token_data_array * cur_p) {
+     auto * ctx = (common_reasoning_budget_ctx *) smpl->ctx;
+ 
++    if (ctx->state == REASONING_BUDGET_COUNTING && ctx->budget >= 64 && (ctx->budget - ctx->remaining) < 12) {
++        for (const auto & eseq : ctx->end_matcher.seqs) {
++            if (eseq.size() == 1) {
++                const llama_token end_tok = eseq[0];
++                for (size_t i = 0; i < cur_p->size; ++i) {
++                    if (cur_p->data[i].id == end_tok) {
++                        cur_p->data[i].logit = -INFINITY;
++                        break;
++                    }
++                }
++            }
++        }
++        return;
++    }
++
+     if (ctx->state != REASONING_BUDGET_FORCING) {
+         // passthrough — don't modify logits
+         return;
 diff --git a/common/sampling.cpp b/common/sampling.cpp
 index 564fa9c..c705b16 100644
 --- a/common/sampling.cpp
@@ -989,7 +1015,7 @@ index 9688a7e..5f5522d 100644
                      strerror(errno));
          }
 diff --git a/src/llama-moe-cache.cpp b/src/llama-moe-cache.cpp
-index 965f6a1..d4d3f45 100644
+index 965f6a1..7477870 100644
 --- a/src/llama-moe-cache.cpp
 +++ b/src/llama-moe-cache.cpp
 @@ -1,4 +1,5 @@
@@ -2927,7 +2953,7 @@ index 965f6a1..d4d3f45 100644
              return 0;
          }
  
-@@ -797,23 +2456,524 @@ struct llama_moe_cache::impl {
+@@ -797,23 +2456,520 @@ struct llama_moe_cache::impl {
  
          ids.resize(ggml_nelements(sel));
          ggml_backend_tensor_get_async(backend, sel, ids.data(), 0, ggml_nbytes(sel));
@@ -3173,14 +3199,10 @@ index 965f6a1..d4d3f45 100644
 +                        }
 +                    } else if (rank == 0) {
 +                        keep = true;
-+                        if (eff_cm == 1) {
-+                            if (ramb >= 3 || (l1b >= 2 && (t == 0 || n_tok <= 2))) {
-+                                rm = m_il;
-+                            } else if (ramb >= 2 || t == 0 || n_tok <= 2) {
-+                                rm = std::max<int32_t>(fast_m, m_mid);
-+                            } else {
-+                                rm = std::max<int32_t>(fast_m, m_tail);
-+                            }
++                        if (eff_cm == 1 && (ramb >= 3 || (l1b >= 2 && (t == 0 || n_tok <= 2)))) {
++                            rm = m_il;
++                        } else if (ramb >= 2 || t == 0 || n_tok <= 2) {
++                            rm = std::max<int32_t>(fast_m, m_mid);
 +                        } else {
 +                            rm = std::max<int32_t>(fast_m, m_tail);
 +                        }
@@ -3455,7 +3477,7 @@ index 965f6a1..d4d3f45 100644
          if (has_cpu) {
              int32_t * cpu_map = (int32_t *) l.cpu_map->data;
              for (int32_t e : l.cpu_experts) {
-@@ -826,20 +2986,187 @@ struct llama_moe_cache::impl {
+@@ -826,20 +2982,187 @@ struct llama_moe_cache::impl {
              }
          }
  
@@ -3656,7 +3678,7 @@ index 965f6a1..d4d3f45 100644
              }
          }
  
-@@ -849,9 +3176,105 @@ struct llama_moe_cache::impl {
+@@ -849,9 +3172,105 @@ struct llama_moe_cache::impl {
          st.cpu    += cpu.size();
          st.bytes  += bytes;
  
@@ -3763,7 +3785,7 @@ index 965f6a1..d4d3f45 100644
          return true;
      }
  
-@@ -890,10 +3313,22 @@ ggml_tensor * llama_moe_cache::get_experts(const ggml_tensor * w) const {
+@@ -890,10 +3309,22 @@ ggml_tensor * llama_moe_cache::get_experts(const ggml_tensor * w) const {
      return pimpl->get_experts(w);
  }
  

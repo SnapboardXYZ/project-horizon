@@ -20,9 +20,9 @@ N_EXPERTS = 384
 GEARS: dict[str, dict[str, Any]] = {
     "sprint": {
         "id": "sprint",
-        "label": "Sprint 22+ tok/s (HBM2-First, cm=3)",
-        "cfg": "6,6,6,6 2304,2304,2304,2304 1.0 1,1 0.72,0.18 3",
-        "description": "Fastest decode (22.3 tok/s sustained, 28.1 tok/s 3s-peak on 2x V100 + 3060). Best for interactive chat and quick edits.",
+        "label": "Sprint 22+ tok/s (Rank-0 >=1536n, cm=2)",
+        "cfg": "6,6,6,6 2304,2304,2304,2304 1.0 1,1 0.72,0.18 2",
+        "description": "Fast decode with Rank-0 >=1536n protection and active-expert router weight renormalization.",
     },
     "turbo": {
         "id": "turbo",
