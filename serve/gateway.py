@@ -218,10 +218,10 @@ def _prepare_openai_payload(body: dict[str, Any]) -> dict[str, Any]:
     else:
         out.pop("reasoning_budget_tokens", None)
         out.pop("thinking_budget_tokens", None)
-    out.setdefault("dry_multiplier", 0.8)
+    out.setdefault("dry_multiplier", 0.85)
     out.setdefault("dry_base", 1.75)
-    out.setdefault("dry_allowed_length", 5)
-    out.setdefault("dry_penalty_last_n", 256)
+    out.setdefault("dry_allowed_length", 3)
+    out.setdefault("dry_penalty_last_n", 2048)
     return out
 
 
