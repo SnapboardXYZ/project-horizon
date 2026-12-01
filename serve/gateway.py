@@ -216,7 +216,7 @@ def _prepare_openai_payload(body: dict[str, Any]) -> dict[str, Any]:
         b_tok = int(out.pop("reasoning_budget_tokens", None) or out.pop("thinking_budget_tokens", None) or eff_budgets.get(eff, 1024))
         req_max = int(out.get("max_completion_tokens") or out.get("max_tokens") or 8192)
         out["reasoning_budget_tokens"] = max(256, min(b_tok, max(req_max - 2048, req_max // 2)))
-        out["reasoning_budget_message"] = "\nOkay, I have enough context—executing now.\n"
+        out["reasoning_budget_message"] = "\nOkay, I have enough context—proceeding now.\n"
     else:
         out.pop("reasoning_budget_tokens", None)
         out.pop("thinking_budget_tokens", None)

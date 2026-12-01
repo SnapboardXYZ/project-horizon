@@ -219,7 +219,7 @@ def start_backend_if_needed(cfg: dict) -> subprocess.Popen | None:
         "--no-op-offload", "-ngl", "all", "--fit", "off", "--load-mode", "mmap", "--no-repack", "--no-warmup",
         "--offline", "--no-webui", "--perf", "--reasoning-format", "deepseek", "--reasoning-preserve",
         "--reasoning-budget", "3072",
-        "--reasoning-budget-message", "\nOkay, I have enough context—executing now.",
+        "--reasoning-budget-message", "\nOkay, I have enough context—proceeding now.",
         "-np", "1", "-c", str(at["ctx_size"]), "-ctk", "f16", "-ctv", "f16", "--cache-ram", "2048",
         "-fa", "on", "-t", str(at["threads"]), "-b", "2048", "-ub", "512",
         "--spec-type", at["spec_type"],
