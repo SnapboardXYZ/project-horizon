@@ -955,7 +955,7 @@ index 9688a7e..5f5522d 100644
                      strerror(errno));
          }
 diff --git a/src/llama-moe-cache.cpp b/src/llama-moe-cache.cpp
-index 965f6a1..362c188 100644
+index 965f6a1..d20ea66 100644
 --- a/src/llama-moe-cache.cpp
 +++ b/src/llama-moe-cache.cpp
 @@ -1,4 +1,5 @@
@@ -2893,7 +2893,7 @@ index 965f6a1..362c188 100644
              return 0;
          }
  
-@@ -797,23 +2456,484 @@ struct llama_moe_cache::impl {
+@@ -797,23 +2456,490 @@ struct llama_moe_cache::impl {
  
          ids.resize(ggml_nelements(sel));
          ggml_backend_tensor_get_async(backend, sel, ids.data(), 0, ggml_nbytes(sel));
@@ -3109,29 +3109,35 @@ index 965f6a1..362c188 100644
 +                bool keep = false;
 +                int32_t rm = m_il;
 +                if (eff_cm >= 1 && g.block512 && !exp_ram_blks.empty()) {
-+                    if (rank == 0) {
++                    if (n_tok > 24) {
++                        if (rank == 0) {
++                            keep = true;
++                            rm = (ramb >= 1) ? std::min<int32_t>(m_il, ramb * g.blk_m) : m_tail;
++                        } else {
++                            keep = (l1b >= 1 && base_keep) || (base_keep && ramb >= 1 && rel >= 0.20f);
++                            rm = (l1b >= 3) ? m_il : m_tail;
++                        }
++                    } else if (rank == 0) {
 +                        keep = true;
 +                        if (eff_cm == 1) {
-+                            rm = m_il;
-+                        } else if (eff_cm == 2) {
-+                            rm = (l1b >= 3 || ramb >= 2) ? m_il : m_mid;
++                            rm = (ramb >= 1) ? std::min<int32_t>(m_il, ramb * g.blk_m) : m_mid;
 +                        } else {
-+                            rm = (l1b >= 3 || ramb >= 3) ? m_il : ((ramb >= 2) ? m_mid : m_tail);
++                            rm = (ramb >= 1) ? std::min<int32_t>(m_il, ramb * g.blk_m) : m_tail;
 +                        }
 +                    } else if (rank == 1) {
 +                        if (eff_cm == 1) {
-+                            keep = (l1b >= 1) || (base_keep && (ramb >= 1 || rel >= 0.35f));
++                            keep = (l1b >= 1) || (base_keep && ramb >= 1) || (rel >= 0.55f);
 +                        } else if (eff_cm == 2) {
-+                            keep = (l1b >= 1) || (base_keep && ramb >= 1 && rel >= 0.22f) || (rel >= 0.55f);
++                            keep = (l1b >= 1) || (base_keep && ramb >= 1 && rel >= 0.18f);
 +                        } else {
-+                            keep = (l1b >= 1) || (base_keep && ramb >= 1 && rel >= 0.32f);
++                            keep = (l1b >= 1) || (base_keep && ramb >= 1 && rel >= 0.30f);
 +                        }
 +                        rm = (l1b >= 3) ? m_il : ((l1b >= 2) ? std::min<int32_t>(m_mid, 2 * g.blk_m) : m_tail);
 +                    } else {
 +                        if (eff_cm == 1) {
-+                            keep = (l1b >= 1 && base_keep) || (base_keep && ramb >= 1);
++                            keep = (l1b >= 1 && base_keep) || (base_keep && ramb >= 1 && rel >= 0.15f);
 +                        } else if (eff_cm == 2) {
-+                            keep = (l1b >= 1 && base_keep) || (base_keep && ramb >= 1 && rel >= 0.38f);
++                            keep = (l1b >= 1 && base_keep) || (base_keep && ramb >= 1 && rel >= 0.25f);
 +                        } else {
 +                            keep = (l1b >= 1 && base_keep);
 +                        }
@@ -3381,7 +3387,7 @@ index 965f6a1..362c188 100644
          if (has_cpu) {
              int32_t * cpu_map = (int32_t *) l.cpu_map->data;
              for (int32_t e : l.cpu_experts) {
-@@ -826,20 +2946,187 @@ struct llama_moe_cache::impl {
+@@ -826,20 +2952,187 @@ struct llama_moe_cache::impl {
              }
          }
  
@@ -3582,7 +3588,7 @@ index 965f6a1..362c188 100644
              }
          }
  
-@@ -849,9 +3136,105 @@ struct llama_moe_cache::impl {
+@@ -849,9 +3142,105 @@ struct llama_moe_cache::impl {
          st.cpu    += cpu.size();
          st.bytes  += bytes;
  
@@ -3689,7 +3695,7 @@ index 965f6a1..362c188 100644
          return true;
      }
  
-@@ -890,10 +3273,22 @@ ggml_tensor * llama_moe_cache::get_experts(const ggml_tensor * w) const {
+@@ -890,10 +3279,22 @@ ggml_tensor * llama_moe_cache::get_experts(const ggml_tensor * w) const {
      return pimpl->get_experts(w);
  }
  
