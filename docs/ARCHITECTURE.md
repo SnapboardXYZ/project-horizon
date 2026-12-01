@@ -23,5 +23,8 @@
 - **Zero-Overlap `L2` (`PwItem.s0`):** Stores only tail slabs `3..8` (`n_l9`) and `3..5` (`n_l6`) in `cudaMallocHost` Pinned DDR for specialists whose `blk 0` (`slabs 0..2`) is already pinned in `L1`, plus `slabs 0..2` (`n_l3`) for mid-tier specialists — covering `204+` unique specialists/layer on `64 GB` VRAM + `64 GB` RAM with zero duplicate slabs.
 
 ### 2.4 `HBM2-First` Cache-Mode Router (`cache_mode = 0..3`) & Speculative Verification
-- Tracks exact contiguous `(l1_blks, ram_blks)` residency across `L1 | L2` (`has_block_unlocked`) and prevents cross-layer async lookahead from re-reading `L1 | L2`-resident blocks off NVMe.
-- Pairs isolated `Q8_0` `D-Spark` block-diffusion drafting (`LLAMA_DFLASH_DEV=0`) with `--spec-ngram-mod-n-max 16`, verifying `4.8 – 10.2` tokens per single 40-layer forward pass (`22.31 tok/s` sustained / `28.12 tok/s` 3s-peak in `sprint` `cm=3`).
+- Separates `(l1_blks, l2_blks, ram_blks)` residency across `L1 | L2` (`has_block_unlocked`), leaves `109` HBM2 block slots/layer dynamically evictable (`EH_HBM_PIN_1BLK=0`), guards `rank == 0` across both `n_tok > 24` prefill (`ZMask192` overflow-safe) and decode (`>= 1,536n`), and prevents cross-layer async lookahead from re-reading `L1 | L2`-resident blocks off NVMe.
+- Pairs isolated `Q8_0` `D-Spark` block-diffusion drafting (`LLAMA_DFLASH_DEV=0`) with active-expert router weight renormalization ($\sum_{i \in \text{kept}} w_i = 2.5$, `74–85%` draft acceptance) and 8-worker `PleIoPool` (`QD=8` `pread`, `65–78 tok/s` cold prefill / `106–113 tok/s` warm prefill).
+
+### 2.5 Long-Context Multi-Turn Tool Calling (`--reasoning-preserve` & DSML GBNF Guard)
+- Enforces `PARAM_START` / `INVOKE_START` / `"</parameter>"` exclusions in `common/parsers/deepseek.cpp` lazy GBNF grammar so tool calls always close cleanly with `</｜DSML｜ parameter>`, preserves interleaved `reasoning_content` across OpenAI & Anthropic gateway turns (`99.5%` KV cache reuse), and avoids `DRY` n-gram penalties at `temperature = 0.0` so multi-token file paths and code identifiers remain bit-exact.
