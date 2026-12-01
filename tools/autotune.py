@@ -21,20 +21,20 @@ GEARS: dict[str, dict[str, Any]] = {
     "sprint": {
         "id": "sprint",
         "label": "Sprint 22+ tok/s (HBM2-First, cm=3)",
-        "cfg": "6,6,6,6 2304,2304,2304,2304 -0.95 1,1 0.72,0.18 3",
+        "cfg": "6,6,6,6 2304,2304,2304,2304 1.0 1,1 0.72,0.18 3",
         "description": "Fastest decode (22.3 tok/s sustained, 28.1 tok/s 3s-peak on 2x V100 + 3060). Best for interactive chat and quick edits.",
     },
     "turbo": {
         "id": "turbo",
         "label": "SWE-Guarded Turbo (Rank-0 >=1536n, cm=2)",
-        "cfg": "6,6,6,6 2304,2304,2304,2304 -0.95 1,1 0.72,0.18 2",
-        "description": "Default balanced production mode. Keeps primary specialist >=1536n (2304n for Top-96) for 100% standalone Python SWE unit-test accuracy.",
+        "cfg": "6,6,6,6 2304,2304,2304,2304 1.0 1,1 0.72,0.18 2",
+        "description": "Default balanced production mode. Keeps primary specialist >=1536n (2304n for Top-56) with active-expert router weight renormalization.",
     },
     "precision": {
         "id": "precision",
         "label": "Zero-NVMe-Tail 2304n (Full Rank-0, cm=1)",
-        "cfg": "6,6,6,6 2304,2304,2304,2304 -0.95 1,2 0.80,0.14 1",
-        "description": "Runs every primary routed specialist at full 2304n while keeping helper ranks strictly in HBM2/Pinned L2 (82.9% D-Spark accept).",
+        "cfg": "6,6,6,6 2304,2304,2304,2304 1.0 1,2 0.84,0.12 1",
+        "description": "Runs every primary routed specialist at full 2304n with exact active-expert router weight renormalization.",
     },
     "lossless": {
         "id": "lossless",
@@ -236,8 +236,8 @@ def compute_autotune_plan(
     dyn_lru_blks = max(20, int(usable_l1_blks * 0.115))
     pin_budget = max(8, usable_l1_blks - dyn_lru_blks)
     n_hbm = min(64, max(2, ((pin_budget * 3) // 5) // 3))
-    eh_hbm_pin_1blk = min(128, max(4, pin_budget - 3 * n_hbm))
-    eh_hbm_extra_1blk = eh_hbm_pin_1blk
+    eh_hbm_pin_1blk = 0
+    eh_hbm_extra_1blk = min(128, max(4, pin_budget - 3 * n_hbm))
     eh_hbm_tail_1blk = dyn_lru_blks
 
     # Host Zero-Copy Pinned DDR4/DDR5 L2 sizing (cudaMallocHost pins via nvidia.ko, independent of RLIMIT_MEMLOCK)

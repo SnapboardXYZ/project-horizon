@@ -214,15 +214,7 @@ def _prepare_openai_payload(body: dict[str, Any]) -> dict[str, Any]:
         b_tok = int(out.pop("reasoning_budget_tokens", None) or out.pop("thinking_budget_tokens", None) or eff_budgets.get(eff, 1024))
         req_max = int(out.get("max_completion_tokens") or out.get("max_tokens") or 8192)
         out["reasoning_budget_tokens"] = max(256, min(b_tok, max(req_max - 2048, req_max // 2)))
-        out["reasoning_budget_message"] = "\nOkay, I have enough context—executing now."
-        out.setdefault("dry_multiplier", 0.85)
-        out.setdefault("dry_base", 1.75)
-        out.setdefault("dry_allowed_length", 4)
-        out.setdefault("dry_penalty_last_n", 1024)
-        out.setdefault("dry_sequence_breakers", ["\n"])
-        out.setdefault("repeat_penalty", 1.03)
-        out.setdefault("repeat_last_n", 128)
-        out.setdefault("frequency_penalty", 0.06)
+        out["reasoning_budget_message"] = "\nOkay, I have enough context—executing now.\n"
     else:
         out.pop("reasoning_budget_tokens", None)
         out.pop("thinking_budget_tokens", None)
