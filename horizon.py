@@ -204,7 +204,7 @@ def start_backend_if_needed(cfg: dict) -> subprocess.Popen | None:
     env["KIMI_L2_PLAN"] = str(cfg["l2_plan_path"])
     env["KIMI_IP_BOOKS"] = "6,6,6,6"
     env["KIMI_M_NEURONS"] = "2304,2304,2304,2304"
-    env["KIMI_PHASE_SAMPLER"] = "1"
+    env["KIMI_PHASE_SAMPLER"] = "0"
     env["LLAMA_DFLASH_DEV"] = str(at["dflash_dev"])
 
     shard1 = pack_dir / "UD-Q4_K_XL" / SHARD_NAMES[0]
