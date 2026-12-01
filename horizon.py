@@ -204,6 +204,7 @@ def start_backend_if_needed(cfg: dict) -> subprocess.Popen | None:
     env["KIMI_L2_PLAN"] = str(cfg["l2_plan_path"])
     env["KIMI_IP_BOOKS"] = "6,6,6,6"
     env["KIMI_M_NEURONS"] = "2304,2304,2304,2304"
+    env["KIMI_PHASE_SAMPLER"] = "1"
     env["LLAMA_DFLASH_DEV"] = str(at["dflash_dev"])
 
     shard1 = pack_dir / "UD-Q4_K_XL" / SHARD_NAMES[0]
@@ -217,10 +218,12 @@ def start_backend_if_needed(cfg: dict) -> subprocess.Popen | None:
         "--moe-cache-mib", str(at["moe_vram_mib"]), "--moe-cache-cpu-share", "0.0",
         "--no-op-offload", "-ngl", "all", "--fit", "off", "--load-mode", "mmap", "--no-repack", "--no-warmup",
         "--offline", "--no-webui", "--perf", "--reasoning-format", "deepseek",
+        "--reasoning-budget", "3072",
+        "--reasoning-budget-message", "\nOkay, I have enough context—executing now.",
         "-np", "1", "-c", str(at["ctx_size"]), "-ctk", "f16", "-ctv", "f16", "--cache-ram", "2048",
         "-fa", "on", "-t", str(at["threads"]), "-b", "2048", "-ub", "512",
         "--spec-type", at["spec_type"],
-        "--spec-ngram-mod-n-match", "16", "--spec-ngram-mod-n-min", "4", "--spec-ngram-mod-n-max", "16",
+        "--spec-ngram-mod-n-match", "16", "--spec-ngram-mod-n-min", "4", "--spec-ngram-mod-n-max", "8",
     ]
     if at["tensor_split"]:
         cmd.extend(["--split-mode", "layer", "--tensor-split", at["tensor_split"]])

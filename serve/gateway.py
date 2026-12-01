@@ -209,6 +209,19 @@ def _prepare_openai_payload(body: dict[str, Any]) -> dict[str, Any]:
     ctk["thinking"] = bool(ctk["enable_thinking"])
     out["chat_template_kwargs"] = ctk
     out.pop("thinking", None)
+    if ctk["thinking"]:
+        eff_budgets = {"minimal": 768, "low": 1280, "medium": 2048, "high": 3072, "xhigh": 3072, "max": 4096}
+        b_tok = int(out.pop("reasoning_budget_tokens", None) or out.pop("thinking_budget_tokens", None) or eff_budgets.get(eff, 2560))
+        req_max = int(out.get("max_completion_tokens") or out.get("max_tokens") or 8192)
+        out["reasoning_budget_tokens"] = max(256, min(b_tok, max(req_max - 2048, req_max // 2)))
+        out["reasoning_budget_message"] = "\nOkay, I have enough context—executing now."
+        out.setdefault("dry_multiplier", 0.8)
+        out.setdefault("dry_base", 1.75)
+        out.setdefault("dry_allowed_length", 4)
+        out.setdefault("dry_penalty_last_n", 512)
+    else:
+        out.pop("reasoning_budget_tokens", None)
+        out.pop("thinking_budget_tokens", None)
     return out
 
 
