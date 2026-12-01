@@ -217,7 +217,7 @@ def start_backend_if_needed(cfg: dict) -> subprocess.Popen | None:
         "-ot", r"\.ffn_(up|down|gate)_exps\.weight$=CPU,^token_embd\.weight$=CPU,^per_layer_token_embd\.weight$=CPU",
         "--moe-cache-mib", str(at["moe_vram_mib"]), "--moe-cache-cpu-share", "0.0",
         "--no-op-offload", "-ngl", "all", "--fit", "off", "--load-mode", "mmap", "--no-repack", "--no-warmup",
-        "--offline", "--no-webui", "--perf", "--reasoning-format", "deepseek", "--no-reasoning-preserve",
+        "--offline", "--no-webui", "--perf", "--reasoning-format", "deepseek", "--reasoning-preserve",
         "--reasoning-budget", "3072",
         "--reasoning-budget-message", "\nOkay, I have enough context—executing now.",
         "-np", "1", "-c", str(at["ctx_size"]), "-ctk", "f16", "-ctv", "f16", "--cache-ram", "2048",

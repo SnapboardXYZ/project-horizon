@@ -1,5 +1,5 @@
 diff --git a/common/parsers/deepseek.cpp b/common/parsers/deepseek.cpp
-index e5f1034..2b2979f 100644
+index e5f1034..3038c81 100644
 --- a/common/parsers/deepseek.cpp
 +++ b/common/parsers/deepseek.cpp
 @@ -205,7 +205,7 @@ common_chat_params common_chat_params_init_deepseek_v3_2(const common_chat_templ
@@ -7,7 +7,7 @@ index e5f1034..2b2979f 100644
                                          p.literal("\" string=\"" + std::string(is_string ? "true" : "false") + "\">")) +
                          (is_string ?
 -                             p.tool_arg_string_value(p.until(PARAM_END)) :
-+                             p.tool_arg_string_value(p.until_one_of({ PARAM_END, INVOKE_END, FC_END })) :
++                             p.tool_arg_string_value(p.until_one_of({ PARAM_END, PARAM_START, INVOKE_END, INVOKE_START, FC_END, "</parameter>", "</invoke>" })) :
                               p.tool_arg_json_value(p.schema(p.json(), "tool-" + std::to_string(tool_index) + "-arg-" + std::to_string(param_index) + "-schema",
                                                              doc, *param.schema))) +
                          p.tool_arg_close(p.literal(PARAM_END)));
@@ -1015,7 +1015,7 @@ index 9688a7e..5f5522d 100644
                      strerror(errno));
          }
 diff --git a/src/llama-moe-cache.cpp b/src/llama-moe-cache.cpp
-index 965f6a1..7477870 100644
+index 965f6a1..429be0a 100644
 --- a/src/llama-moe-cache.cpp
 +++ b/src/llama-moe-cache.cpp
 @@ -1,4 +1,5 @@
@@ -3186,11 +3186,11 @@ index 965f6a1..7477870 100644
 +                if (eff_cm >= 1 && g.block512 && !exp_ram_blks.empty()) {
 +                    const int32_t fast_m = std::min<int32_t>(m_il, ramb * g.blk_m);
 +                    if (n_tok > 24) {
-+                        if (eff_cm >= 2 && tok_has_ram) {
-+                            keep = (l1b >= 1 && (rank <= 1 || base_keep)) || (ramb >= 1 && (rank <= 1 || (base_keep && rel >= 0.15f)));
-+                            rm   = std::max<int32_t>(fast_m, m_tail);
-+                        } else if (rank == 0) {
++                        if (rank == 0) {
 +                            keep = true;
++                            rm   = std::max<int32_t>(fast_m, m_tail);
++                        } else if (eff_cm >= 2 && tok_has_ram) {
++                            keep = (l1b >= 1 && (rank <= 1 || base_keep)) || (ramb >= 1 && (rank <= 1 || (base_keep && rel >= 0.15f)));
 +                            rm   = std::max<int32_t>(fast_m, m_tail);
 +                        } else {
 +                            keep = (l1b >= 1 && (rank <= 1 || base_keep)) ||
